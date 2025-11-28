@@ -1,0 +1,69 @@
+const startBtn=document.getElementById("start-btn");
+const startScreen=document.getElementById("start-screen");
+const gameScreen=document.getElementById("game-screen");
+const boardEl=document.getElementById("board");
+const turnText=document.getElementById("turn-text");
+const resetBtn=document.getElementById("reset-btn");
+const difficultySel=document.getElementById("difficulty");
+const scoreEl=document.getElementById("score");
+const questionsCountEl=document.getElementById("questions-count");
+const modal=document.getElementById("modal");
+const modalBody=document.getElementById("modal-body");
+const modalActions=document.getElementById("modal-actions");
+let board=["","","","","","","","",""];let currentPlayer="X";let gameOver=false;let difficulty="medium";let score=0;let questionsAnswered=0;let timerId=null;let timeLeft=0;let currentQuestion=null;let audioCtx=null;let isPlayerTurn=true;let roundsPlayed=0;let questionFinishCallback=null;let playAgainButtonRef=null;
+const winLines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const regularQuestions=[{q:"¿Qué es la fuerza?",options:["Capacidad para hacer movimientos lentos","Capacidad para vencer una resistencia","Capacidad para respirar mejor"],answer:1,explain:"La fuerza es la capacidad de vencer o afrontar una resistencia mediante la acción muscular."},{q:"¿Qué capacidad te permite correr más rápido?",options:["Velocidad","Flexibilidad","Fuerza"],answer:0,explain:"La velocidad es la capacidad de realizar movimientos o desplazamientos en el menor tiempo posible."},{q:"¿Cuál de estas acciones depende de la flexibilidad?",options:["Saltar","Tocar la punta de los pies","Correr un kilómetro"],answer:1,explain:"La flexibilidad permite mayor amplitud de movimiento en las articulaciones, como tocar la punta de los pies."},{q:"¿Qué capacidad ayuda a mantener un esfuerzo por más tiempo sin cansarse tanto?",options:["Resistencia","Fuerza","Velocidad"],answer:0,explain:"La resistencia permite sostener actividades durante periodos prolongados con menor fatiga."},{q:"¿Qué capacidad usarías principalmente al lanzar un balón pesado?",options:["Velocidad","Fuerza","Flexibilidad"],answer:1,explain:"Lanzar un objeto pesado requiere aplicar fuerza para vencer su masa."}];
+const difficultQuestions=[{q:"La resistencia aeróbica permite…",options:["Hacer esfuerzos breves y explosivos","Mantener actividad durante más tiempo","Mover articulaciones con mayor amplitud"],answer:1,explain:"La resistencia aeróbica sostiene esfuerzos prolongados al usar oxígeno de manera eficiente."},{q:"Una persona con poca flexibilidad puede tener problemas para…",options:["Lanzar un balón","Realizar movimientos amplios sin lesionarse","Aumentar la fuerza muscular"],answer:1,explain:"La baja flexibilidad limita amplitud y aumenta riesgo de lesiones en movimientos amplios."},{q:"¿Qué capacidad es fundamental para deportes como atletismo de velocidad?",options:["Fuerza máxima","Resistencia de fondo","Velocidad de reacción"],answer:2,explain:"La velocidad de reacción es clave para iniciar y responder rápidamente en pruebas de velocidad."},{q:"¿Cuál de estas capacidades depende más del sistema muscular y la energía disponible?",options:["Flexibilidad","Resistencia","Agilidad"],answer:1,explain:"La resistencia se relaciona con el sistema muscular, cardiovascular y la disponibilidad de energía."},{q:"¿Qué situación muestra claramente el uso de la fuerza explosiva?",options:["Correr 5 kilómetros","Saltar lo más alto posible desde una posición quieta","Estirar los brazos hacia arriba"],answer:1,explain:"La fuerza explosiva se expresa en acciones muy rápidas y potentes como un salto vertical desde quieto."}];
+function init(){difficulty=difficultySel.value;renderBoard();updateHUD()} 
+function startGame(){startScreen.classList.remove("active");gameScreen.classList.add("active");resetBoard()} 
+function resetBoard(){board=["","","","","","","","",""];currentPlayer="X";gameOver=false;isPlayerTurn=true;renderBoard();updateTurnText();hideModal()} 
+function updateHUD(){scoreEl.textContent=String(score);questionsCountEl.textContent=String(questionsAnswered)} 
+function updateTurnText(){turnText.textContent="Turno: "+currentPlayer} 
+function renderBoard(){Array.from(boardEl.querySelectorAll(".cell")).forEach((cell)=>{const i=Number(cell.getAttribute("data-index"));cell.textContent=board[i];cell.classList.toggle("o",board[i]==="O");cell.disabled=gameOver||board[i]!==""||currentPlayer!=="X"})} 
+function handleCellClick(i){if(gameOver||board[i]!==""||currentPlayer!=="X"||!isPlayerTurn)return;placeMark(i,"X");isPlayerTurn=false;currentPlayer="O";updateTurnText();const result=checkOutcome();if(result){endGame(result);return}setTimeout(()=>{aiMove();const r=checkOutcome();if(r){endGame(r);return}currentPlayer="X";isPlayerTurn=true;updateTurnText();renderBoard()},350)} 
+function placeMark(i,mark){board[i]=mark;renderBoard();playTone(mark==="X"?440:520,0.08)} 
+function animateCell(i){const el=boardEl.querySelector('.cell[data-index="'+i+'"]');if(el){el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),220)}}
+function checkOutcome(){const w=checkWinner(board);if(w)return w;if(board.every(c=>c!==""))return"tie";return null} 
+function checkWinner(b){for(const [a,c,d]of winLines){if(b[a]&&b[a]===b[c]&&b[a]===b[d])return b[a]}return null} 
+function aiMove(){if(gameOver)return;const move=difficulty==="easy"?chooseMoveEasy():chooseMoveMedium();if(move!==-1){placeMark(move,"O");animateCell(move)}} 
+function emptyIndices(b){const r=[];for(let i=0;i<b.length;i++){if(b[i]==="")r.push(i)}return r} 
+function chooseMoveEasy(){const empties=emptyIndices(board);if(empties.length===0)return-1;return empties[Math.floor(Math.random()*empties.length)]} 
+function chooseMoveMedium(){const me="O";const you="X";for(const i of emptyIndices(board)){const t=board.slice();t[i]=me;if(checkWinner(t)===me)return i}for(const i of emptyIndices(board)){const t=board.slice();t[i]=you;if(checkWinner(t)===you)return i}const myFork=findFork(board,me);if(myFork!==-1)return myFork;const oppFork=findFork(board,you);if(oppFork!==-1)return oppFork;if(board[4]==="")return 4;const oppCorner=oppositeCorner();if(oppCorner!==-1)return oppCorner;const corners=[0,2,6,8].filter(i=>board[i]==="");if(corners.length)return corners[Math.floor(Math.random()*corners.length)];const sides=[1,3,5,7].filter(i=>board[i]==="");if(sides.length)return sides[Math.floor(Math.random()*sides.length)];return chooseMoveEasy()} 
+function potentialTwoInLine(b,mark){let count=0;for(const [a,c,d]of winLines){const line=[b[a],b[c],b[d]];const m=line.filter(v=>v===mark).length;const e=line.filter(v=>v==="").length;if(m===2&&e===1)count++}return count}
+function findFork(b,mark){for(const i of emptyIndices(b)){const t=b.slice();t[i]=mark;if(potentialTwoInLine(t,mark)>=2)return i}return -1}
+function oppositeCorner(){const pairs=[[0,8],[2,6]];for(const [a,b]of pairs){if(board[a]==="X"&&board[b]==="")return b;if(board[b]==="X"&&board[a]==="")return a}return -1}
+function endGame(result){gameOver=true;renderBoard();if(result==="X"){showWin()}else if(result==="O"){showLoss()}else{showTie()}} 
+function showWin(){score+=10;updateHUD();roundsPlayed++;if(roundsPlayed>=5){showSummary();return}showModal(html([badge("win","¡Ganaste! 🎉"),h2("Ronda ganada"),p("No hay pregunta esta ronda."),]),[btn("Jugar otra vez",()=>{hideModal();resetBoard()})]);spawnConfetti()} 
+function showTie(){const q=getRandomQuestion("regular");questionsAnswered++;updateHUD();presentQuestion(q,"regular",()=>{roundsPlayed++;maybeEndSession()})} 
+function showLoss(){const q=getRandomQuestion("difficult");questionsAnswered++;updateHUD();presentQuestion(q,"difficult",()=>{roundsPlayed++;maybeEndSession()})} 
+function getRandomQuestion(level){const pool=level==="regular"?regularQuestions:difficultQuestions;return JSON.parse(JSON.stringify(pool[Math.floor(Math.random()*pool.length)]))} 
+function presentQuestion(q,level,onFinish){currentQuestion={...q,level};questionFinishCallback=onFinish;playAgainButtonRef=btn("Jugar otra vez",()=>{hideModal();resetBoard()});playAgainButtonRef.disabled=true;showModal(html([badge(level==="regular"?"tie":"lose",level==="regular"?"Empate":"Derrota"),h2(level==="regular"?"Pregunta REGULAR":"Pregunta DIFÍCIL"),qTitle(q.q),p("Responde seleccionando una opción."),divOptions(q.options.map((t,i)=>optionBtn(t,i))),divTimer(),divExplain("")]),[btn("Enviar",submitAnswer),playAgainButtonRef]);startCountdown(15)} 
+function submitAnswer(){if(currentQuestion==null)return;const selected=document.querySelector(".option.selected");if(!selected)return;const idx=Number(selected.dataset.index);const correct=idx===currentQuestion.answer;stopCountdown();if(correct){selected.classList.add("correct");const msg=currentQuestion.level==="regular"?"¡Correcto! Continúa mejorando tus capacidades.":"¡Excelente! Aunque perdiste la partida, tu conocimiento está fuerte.";const bonus=currentQuestion.level==="regular"?5:15;score+=bonus;updateHUD();setExplain(msg)}else{selected.classList.add("wrong");const msg=currentQuestion.level==="regular"?"Respuesta incorrecta, revisa este concepto…":"Respuesta incorrecta, revisa este concepto…";setExplain(msg+" "+currentQuestion.explain)}Array.from(document.querySelectorAll(".option")).forEach(o=>o.disabled=true);if(playAgainButtonRef)playAgainButtonRef.disabled=false;if(questionFinishCallback){const cb=questionFinishCallback;questionFinishCallback=null;cb()}} 
+function optionBtn(text,i){const b=document.createElement("button");b.className="option";b.textContent=letter(i)+" ) "+text;b.dataset.index=String(i);b.onclick=()=>{Array.from(document.querySelectorAll(".option")).forEach(o=>o.classList.remove("selected"));b.classList.add("selected")};return b} 
+function qTitle(text){const e=document.createElement("div");e.className="question";e.textContent=text;return e}
+function letter(i){return ["a","b","c","d","e","f"][i]||String(i)}
+function divOptions(children){const c=document.createElement("div");c.className="options";children.forEach(ch=>c.appendChild(ch));return c} 
+function divExplain(text){const c=document.createElement("div");c.id="explain";const s=document.createElement("p");s.className="subtitle";s.textContent=text;c.appendChild(s);return c} 
+function setExplain(text){const el=document.querySelector("#explain .subtitle");if(el)el.textContent=text} 
+function divTimer(){const c=document.createElement("div");c.className="subtitle";const t=document.createElement("span");t.className="timer";t.id="timer";t.textContent="15";c.append("Tiempo: ",t," s");return c} 
+function startCountdown(sec){timeLeft=sec;updateTimer();stopCountdown();timerId=setInterval(()=>{timeLeft--;updateTimer();if(timeLeft<=0){stopCountdown();autoFail()}},1000)} 
+function stopCountdown(){if(timerId){clearInterval(timerId);timerId=null}} 
+function updateTimer(){const t=document.getElementById("timer");if(t)t.textContent=String(timeLeft)} 
+function autoFail(){Array.from(document.querySelectorAll(".option")).forEach(o=>o.disabled=true);setExplain("Tiempo agotado. Respuesta incorrecta, revisa este concepto… "+(currentQuestion?currentQuestion.explain:""));if(playAgainButtonRef)playAgainButtonRef.disabled=false;if(questionFinishCallback){const cb=questionFinishCallback;questionFinishCallback=null;cb()}} 
+function showModal(content,actions){modalBody.innerHTML="";modalActions.innerHTML="";modalBody.appendChild(content);actions.forEach(a=>modalActions.appendChild(a));modal.classList.add("show")} 
+function hideModal(){modal.classList.remove("show");modalBody.innerHTML="";modalActions.innerHTML="";stopCountdown();currentQuestion=null} 
+function h2(text){const e=document.createElement("div");e.className="title";e.textContent=text;return e} 
+function p(text){const e=document.createElement("p");e.className="subtitle";e.textContent=text;return e} 
+function badge(type,text){const e=document.createElement("span");e.className="badge "+type;e.textContent=text;return e} 
+function btn(text,onClick){const e=document.createElement("button");e.textContent=text;e.onclick=onClick;return e} 
+function html(children){const c=document.createElement("div");children.forEach(ch=>c.appendChild(ch));return c} 
+function playTone(freq,dur){try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.frequency.value=freq;g.gain.value=0.05;o.connect(g);g.connect(audioCtx.destination);o.start();setTimeout(()=>{o.stop()},dur*1000)}catch(e){}} 
+function spawnConfetti(){const layer=document.getElementById("fx-layer");if(!layer)return;for(let i=0;i<50;i++){const s=document.createElement("div");s.className="confetti";s.style.left=Math.random()*100+"%";s.style.background=i%3===0?"#22c55e":(i%3===1?"#3b82f6":"#fb7185");s.style.animationDelay=(Math.random()*0.6).toFixed(2)+"s";layer.appendChild(s);setTimeout(()=>{s.remove()},2000)}}
+function showSummary(){const msg=evaluateScore(score);const content=html([badge("win","Fin de sesión"),h2("Resultados"),p("Jugaste "+roundsPlayed+" partidas."),qTitle("Puntos: "+score),p(msg)]);const again=btn("Nueva sesión",()=>{score=0;questionsAnswered=0;roundsPlayed=0;updateHUD();hideModal();resetBoard()});showModal(content,[again])}
+function evaluateScore(s){if(s>=50)return "¡Genial! Estuviste bien";if(s>=30)return "Vas bien, sigue practicando";return "Estuvo mal, vamos a reforzar"}
+function maybeEndSession(){if(roundsPlayed>=5){showSummary()}}
+boardEl.addEventListener("click",(e)=>{const t=e.target;if(!(t instanceof HTMLElement))return;if(t.classList.contains("cell")){const i=Number(t.getAttribute("data-index"));handleCellClick(i)}});
+resetBtn.addEventListener("click",resetBoard);
+startBtn.addEventListener("click",startGame);
+difficultySel.addEventListener("change",()=>{difficulty=difficultySel.value});
+init();

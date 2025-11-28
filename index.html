@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic-Fit Challenge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <section id="start-screen" class="screen active">
+      <h1>Tic-Fit Challenge</h1>
+      <p>Juega tres en raya contra la máquina. Si pierdes o empatas, deberás responder preguntas sobre capacidades físicas.</p>
+      <div class="controls">
+        <label for="difficulty">Dificultad de la IA</label>
+        <select id="difficulty">
+          <option value="easy">Fácil</option>
+          <option value="medium" selected>Media</option>
+        </select>
+      </div>
+      <button id="start-btn">Comenzar</button>
+    </section>
+
+    <section id="game-screen" class="screen">
+      <header class="hud">
+        <div class="stat"><span class="emoji">⭐</span> <span id="score">0</span> puntos</div>
+        <div class="stat"><span class="emoji">❓</span> <span id="questions-count">0</span> preguntas</div>
+        <div class="stat" id="turn-text"><span class="emoji">🎭</span> Turno: X</div>
+      </header>
+
+      <div id="board" class="board">
+        <button class="cell" data-index="0"></button>
+        <button class="cell" data-index="1"></button>
+        <button class="cell" data-index="2"></button>
+        <button class="cell" data-index="3"></button>
+        <button class="cell" data-index="4"></button>
+        <button class="cell" data-index="5"></button>
+        <button class="cell" data-index="6"></button>
+        <button class="cell" data-index="7"></button>
+        <button class="cell" data-index="8"></button>
+      </div>
+
+      <div class="actions">
+        <button id="reset-btn">Reiniciar</button>
+      </div>
+    </section>
+
+    <div id="modal" class="modal">
+      <div class="modal-content">
+        <div id="modal-body"></div>
+        <div class="modal-actions" id="modal-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fx-layer"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
